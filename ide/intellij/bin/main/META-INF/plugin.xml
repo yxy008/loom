@@ -1,0 +1,54 @@
+<idea-plugin>
+    <id>com.harness.agent</id>
+    <name>Agent Harness</name>
+    <vendor email="support@harness.dev" url="https://harness.dev">Harness</vendor>
+
+    <description><![CDATA[
+        Agent Harness：类似 Claude Code 的编码 Agent，集成到 JetBrains IDE 中。<br/>
+        通过 WebSocket 连接后端服务，提供侧边栏 Chat 面板。
+    ]]></description>
+
+    <!-- 兼容 IntelliJ Platform 2023.1+ -->
+    <idea-version since-build="231"/>
+
+    <!-- 依赖 -->
+    <depends>com.intellij.modules.platform</depends>
+    <depends>com.intellij.modules.lang</depends>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <!-- Tool Window -->
+        <toolWindow id="Agent Harness"
+                    anchor="right"
+                    factoryClass="com.harness.ui.ChatToolWindowFactory"
+                    icon="AllIcons.Toolwindows.ToolWindowProject"
+                    stripeTitle="Agent Harness"/>
+    </extensions>
+
+    <!-- 命令 -->
+    <actions>
+        <action id="harness.chat.open"
+                class="com.harness.action.OpenChatAction"
+                text="打开 Agent Harness Chat"
+                description="打开侧边栏 Chat 面板">
+            <add-to-group group-id="ToolsMenu" anchor="first"/>
+        </action>
+        <action id="harness.server.start"
+                class="com.harness.action.StartServerAction"
+                text="启动 Agent Harness 服务"
+                description="启动后端 Python 服务"/>
+        <action id="harness.server.stop"
+                class="com.harness.action.StopServerAction"
+                text="停止 Agent Harness 服务"
+                description="停止后端 Python 服务"/>
+    </actions>
+
+    <!-- 应用配置 -->
+    <applicationConfigurable
+        parentId="tools"
+        instance="com.harness.settings.HarnessConfigurable"
+        id="com.harness.settings.HarnessConfigurable"
+        displayName="Agent Harness"
+        nonDefaultProject="true"/>
+
+    <applicationService serviceImplementation="com.harness.settings.HarnessSettings"/>
+</idea-plugin>

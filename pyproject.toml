@@ -1,0 +1,47 @@
+[project]
+name = "loom"
+version = "0.1.0"
+description = "Loom 编码 Agent 系统：类似 Claude Code / Codex 的 Agent 运行与控制系统"
+requires-python = ">=3.10"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+    "rich>=13.0.0",
+    "prompt_toolkit>=3.0.0",
+]
+
+[project.optional-dependencies]
+# IDE 集成所需依赖
+ide = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.27.0",
+]
+
+[project.scripts]
+# 安装后可通过 `loom` 命令启动 CLI
+loom = "src.cli.__main__:main"
+# 启动后端服务（供 IDE 插件接入）
+loom-server = "src.server.__main__:main"
+
+[tool.setuptools.packages.find]
+# 把 src 作为顶层包安装，使 loom.exe 能找到 src.cli.__main__
+where = ["."]
+include = ["src*"]
+
+[tool.pyright]
+# 静态类型检查配置
+include = ["src"]
+exclude = ["**/__pycache__", ".venv", "scripts"]
+typeCheckingMode = "basic"
+reportMissingImports = true
+# 指定虚拟环境，让 pyright 能解析 .venv 中的依赖（如 agently）
+venvPath = "."
+venv = ".venv"
+
+[tool.pytest.ini_options]
+# pytest 配置
+testpaths = ["test"]
+pythonpath = ["."]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]

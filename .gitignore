@@ -1,0 +1,137 @@
+# ============================================================
+# Python
+# ============================================================
+# 虚拟环境
+.venv/
+venv/
+env/
+ENV/
+
+# 字节码与缓存
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# 测试与覆盖率
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# 分发包与构建产物
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+sdist/
+wheels/
+share/python-wheels/
+pip-wheel-metadata/
+
+# 类型检查与 lint 缓存
+.pyright/
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+dmypy.json
+
+# Jupyter
+.ipynb_checkpoints/
+
+# ============================================================
+# 环境变量与密钥（切勿提交）
+# ============================================================
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+secrets.json
+credentials.json
+
+# ============================================================
+# IDE 与编辑器
+# ============================================================
+# TRAE IDE
+.trae/
+
+# IntelliJ / PyCharm
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# IntelliJ 插件构建产物（ide/intellij）
+ide/intellij/.gradle/
+ide/intellij/build/
+ide/intellij/.gradle/
+ide/intellij/local.properties
+
+# VSCode 扩展构建产物
+ide/vscode/node_modules/
+ide/vscode/out/
+ide/vscode/*.vsix
+ide/vscode/.vscode-test/
+
+# VSCode 工作区（保留 settings.json 可选，按需取消注释）
+# .vscode/
+
+# ============================================================
+# 操作系统
+# ============================================================
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Linux
+*~
+.fuse_hidden*
+.directory
+
+# ============================================================
+# 日志与临时文件
+# ============================================================
+*.log
+logs/
+*.tmp
+*.bak
+*.swp
+*~
+
+# ============================================================
+# 数据库与本地状态
+# ============================================================
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# ============================================================
+# 会话检查点与 trace（运行时产物）
+# ============================================================
+*.checkpoint.json
+*.trace.json
+checkpoints/
+traces/
+
+# ============================================================
+# Node.js（IDE 扩展相关）
+# ============================================================
+node_modules/
+package-lock.json
+yarn.lock

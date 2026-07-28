@@ -1,0 +1,97 @@
+{
+  "name": "loom-agent",
+  "displayName": "Agent Loom",
+  "description": "类似 Claude Code 的编码 Agent，集成到 VSCode 中",
+  "version": "0.1.0",
+  "publisher": "loom",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Other", "Machine Learning", "Chat"],
+  "activationEvents": ["onCommand:loom.chat.open"],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "loom.chat.open",
+        "title": "Agent Loom: 打开 Chat 面板"
+      },
+      {
+        "command": "loom.server.start",
+        "title": "Agent Loom: 启动后端服务"
+      },
+      {
+        "command": "loom.server.stop",
+        "title": "Agent Loom: 停止后端服务"
+      },
+      {
+        "command": "loom.server.status",
+        "title": "Agent Loom: 查看服务状态"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "loom-sidebar",
+          "title": "Agent Loom",
+          "icon": "resources/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "loom-sidebar": [
+        {
+          "type": "webview",
+          "id": "loom.chatView",
+          "name": "Chat"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Agent Loom",
+      "properties": {
+        "loom.server.host": {
+          "type": "string",
+          "default": "localhost",
+          "description": "后端服务地址"
+        },
+        "loom.server.port": {
+          "type": "number",
+          "default": 8765,
+          "description": "后端服务端口"
+        },
+        "loom.server.autoStart": {
+          "type": "boolean",
+          "default": false,
+          "description": "VSCode 启动时自动连接后端服务"
+        },
+        "loom.server.pythonPath": {
+          "type": "string",
+          "default": "",
+          "description": "Python 解释器路径（留空则使用系统默认）"
+        },
+        "loom.ui.theme": {
+          "type": "string",
+          "enum": ["auto", "light", "dark"],
+          "default": "auto",
+          "description": "Chat 面板主题"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "dependencies": {
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "@types/ws": "^8.5.10",
+    "typescript": "^5.3.0"
+  }
+}

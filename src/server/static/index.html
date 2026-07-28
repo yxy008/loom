@@ -1,0 +1,935 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loom Agent</title>
+<style>
+  /* ===== 全局重置与变量 ===== */
+  :root {
+    --bg-primary: #1f1f1e;
+    --bg-secondary: #2a2a28;
+    --bg-tertiary: #353531;
+    --bg-input: #383834;
+    --bg-hover: #3f3f3a;
+    --text-primary: #ececec;
+    --text-secondary: #b4b4af;
+    --text-muted: #7a7a75;
+    --accent: #d97757;
+    --accent-hover: #c5664a;
+    --border: #3a3a36;
+    --user-bubble: #2f4f4f;
+    --success: #5b8c5a;
+    --error: #c5564a;
+    --warning: #c5a44a;
+    --code-bg: #15151a;
+    --radius: 8px;
+    --sidebar-w: 260px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+                 "Microsoft YaHei", "Helvetica Neue", sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.6;
+    overflow: hidden;
+  }
+
+  button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+  textarea, input { font-family: inherit; }
+
+  /* ===== 主布局 ===== */
+  #app {
+    display: grid;
+    grid-template-columns: var(--sidebar-w) 1fr;
+    grid-template-rows: 48px 1fr;
+    grid-template-areas:
+      "topbar topbar"
+      "sidebar main";
+    height: 100vh;
+  }
+
+  /* ===== 顶栏 ===== */
+  .topbar {
+    grid-area: topbar;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    -webkit-app-region: drag;
+  }
+  .topbar-left { display: flex; align-items: center; gap: 12px; }
+  .logo { font-weight: 600; font-size: 15px; letter-spacing: 0.3px; }
+  .logo .dot { color: var(--accent); }
+  .topbar-right { display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--text-secondary); }
+  .status-indicator {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 10px; border-radius: 12px;
+    background: var(--bg-tertiary); font-size: 12px;
+  }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+  .status-dot.connected { background: var(--success); }
+  .status-dot.connecting { background: var(--warning); animation: pulse 1.2s infinite; }
+  .status-dot.disconnected { background: var(--error); }
+  @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+  .model-info { color: var(--text-secondary); }
+  .model-info .provider { color: var(--accent); font-weight: 500; }
+
+  /* ===== 侧边栏 ===== */
+  .sidebar {
+    grid-area: sidebar;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .new-chat-btn {
+    margin: 12px;
+    padding: 10px 14px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-size: 13px;
+    text-align: left;
+    display: flex; align-items: center; gap: 8px;
+    transition: background 0.15s;
+  }
+  .new-chat-btn:hover { background: var(--bg-hover); }
+  .new-chat-btn .plus { color: var(--accent); font-size: 16px; }
+
+  .sidebar-section-title {
+    padding: 8px 16px 4px;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .session-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 0 8px 8px;
+  }
+  .session-item {
+    padding: 9px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 13px;
+    color: var(--text-secondary);
+    display: flex; flex-direction: column; gap: 2px;
+    transition: background 0.12s;
+    margin-bottom: 2px;
+  }
+  .session-item:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+  .session-item.active { background: var(--bg-tertiary); color: var(--text-primary); }
+  .session-item .session-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .session-item .session-meta { font-size: 11px; color: var(--text-muted); }
+  .session-empty { padding: 16px; text-align: center; color: var(--text-muted); font-size: 12px; }
+
+  /* ===== 主区域 ===== */
+  .main {
+    grid-area: main;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-primary);
+    overflow: hidden;
+  }
+  .messages {
+    flex: 1;
+    overflow-y: auto;
+    padding: 24px 0;
+    scroll-behavior: smooth;
+  }
+  .messages-inner { max-width: 820px; margin: 0 auto; padding: 0 24px; }
+
+  /* 欢迎屏 */
+  .welcome {
+    text-align: center;
+    padding: 80px 20px;
+    color: var(--text-muted);
+  }
+  .welcome h1 { font-size: 28px; color: var(--text-primary); margin-bottom: 12px; font-weight: 600; }
+  .welcome h1 .dot { color: var(--accent); }
+  .welcome p { font-size: 14px; margin-bottom: 24px; }
+  .welcome-suggestions { display: flex; flex-direction: column; gap: 8px; max-width: 420px; margin: 0 auto; }
+  .suggestion-card {
+    padding: 12px 16px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    text-align: left;
+    cursor: pointer;
+    color: var(--text-secondary);
+    font-size: 13px;
+    transition: all 0.15s;
+  }
+  .suggestion-card:hover { background: var(--bg-tertiary); color: var(--text-primary); border-color: var(--accent); }
+
+  /* 消息条目 */
+  .msg { margin-bottom: 20px; }
+  .msg-role {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .msg-role .role-badge {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .role-badge.user { background: #3a5a5a; color: #b0d0d0; }
+  .role-badge.agent { background: #4a3a2a; color: #e0b890; }
+  .role-badge.tool { background: #3a3a4a; color: #a0a0c0; }
+  .role-badge.system { background: #4a2a2a; color: #e09090; }
+
+  .msg-content {
+    padding: 12px 16px;
+    border-radius: var(--radius);
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    white-space: pre-wrap;
+    word-wrap: break-word;
+  }
+  .msg.user .msg-content { background: var(--user-bubble); border-color: #4a6a6a; }
+  .msg-content code {
+    background: var(--code-bg);
+    padding: 2px 5px;
+    border-radius: 3px;
+    font-family: "Cascadia Code", Consolas, "Courier New", monospace;
+    font-size: 12.5px;
+  }
+  .msg-content pre {
+    background: var(--code-bg);
+    padding: 12px;
+    border-radius: 6px;
+    overflow-x: auto;
+    margin: 8px 0;
+    border: 1px solid var(--border);
+  }
+  .msg-content pre code { background: none; padding: 0; }
+
+  /* 工具调用卡片 */
+  .tool-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    overflow: hidden;
+  }
+  .tool-card-header {
+    padding: 9px 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer;
+    background: var(--bg-tertiary);
+    font-size: 13px;
+    user-select: none;
+  }
+  .tool-card-header:hover { background: var(--bg-hover); }
+  .tool-card-header .tool-name { font-weight: 500; color: var(--accent); }
+  .tool-card-header .tool-status { font-size: 12px; color: var(--text-muted); }
+  .tool-card-header .tool-status.success { color: var(--success); }
+  .tool-card-header .tool-status.error { color: var(--error); }
+  .tool-card-header .chevron { color: var(--text-muted); transition: transform 0.2s; }
+  .tool-card.collapsed .chevron { transform: rotate(-90deg); }
+  .tool-card-body {
+    padding: 12px 14px;
+    font-size: 13px;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+  .tool-card.collapsed .tool-card-body { display: none; }
+  .tool-section { margin-bottom: 8px; }
+  .tool-section-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; margin-bottom: 3px; letter-spacing: 0.4px; }
+  .tool-section-value { white-space: pre-wrap; word-wrap: break-word; color: var(--text-secondary); }
+  .tool-section-value code { background: var(--code-bg); padding: 1px 4px; border-radius: 3px; font-size: 12px; }
+
+  /* 步骤指示 */
+  .step-indicator {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    text-align: center;
+    line-height: 20px;
+    font-size: 11px;
+    margin-right: 6px;
+  }
+
+  /* 状态条 */
+  .status-bar {
+    padding: 10px 16px;
+    border-radius: var(--radius);
+    margin-bottom: 12px;
+    font-size: 13px;
+    display: flex; align-items: center; gap: 10px;
+    border: 1px solid var(--border);
+  }
+  .status-bar.started { background: #2a3a4a; border-color: #3a5a7a; color: #a0c0e0; }
+  .status-bar.completed { background: #2a4a3a; border-color: #3a7a5a; color: #a0e0c0; }
+  .status-bar.failed { background: #4a2a2a; border-color: #7a3a3a; color: #e0a0a0; }
+  .status-bar.cancelled { background: #4a4a2a; border-color: #7a7a3a; color: #e0e0a0; }
+  .status-bar .spinner {
+    width: 14px; height: 14px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ===== 输入区 ===== */
+  .input-area {
+    border-top: 1px solid var(--border);
+    background: var(--bg-secondary);
+    padding: 14px 24px 18px;
+  }
+  .input-inner { max-width: 820px; margin: 0 auto; }
+  .input-wrapper {
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    transition: border-color 0.15s;
+  }
+  .input-wrapper:focus-within { border-color: var(--accent); }
+  .input-wrapper textarea {
+    flex: 1;
+    background: none;
+    border: none;
+    outline: none;
+    color: var(--text-primary);
+    font-size: 14px;
+    line-height: 1.5;
+    resize: none;
+    max-height: 200px;
+    padding: 6px 4px;
+  }
+  .input-wrapper textarea::placeholder { color: var(--text-muted); }
+  .send-btn {
+    padding: 7px 14px;
+    background: var(--accent);
+    color: #fff;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    transition: background 0.15s;
+    white-space: nowrap;
+  }
+  .send-btn:hover:not(:disabled) { background: var(--accent-hover); }
+  .send-btn:disabled { background: var(--bg-tertiary); color: var(--text-muted); cursor: not-allowed; }
+  .send-btn.cancel { background: var(--error); }
+  .send-btn.cancel:hover { background: #a0453a; }
+  .input-hint {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+
+  /* 滚动条 */
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--bg-tertiary); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--bg-hover); }
+
+  /* 响应式 */
+  @media (max-width: 768px) {
+    :root { --sidebar-w: 0px; }
+    .sidebar { display: none; }
+    .messages-inner { padding: 0 14px; }
+    .input-area { padding: 12px 14px 14px; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- 顶栏 -->
+  <div class="topbar">
+    <div class="topbar-left">
+      <div class="logo">Loom<span class="dot">.</span>Agent</div>
+    </div>
+    <div class="topbar-right">
+      <span class="status-indicator">
+        <span class="status-dot connecting" id="statusDot"></span>
+        <span id="statusText">连接中</span>
+      </span>
+      <span class="model-info" id="modelInfo">--</span>
+    </div>
+  </div>
+
+  <!-- 侧边栏 -->
+  <div class="sidebar">
+    <button class="new-chat-btn" id="newChatBtn">
+      <span class="plus">+</span>
+      <span>新建会话</span>
+    </button>
+    <div class="sidebar-section-title">历史会话</div>
+    <div class="session-list" id="sessionList">
+      <div class="session-empty">暂无历史会话</div>
+    </div>
+  </div>
+
+  <!-- 主区域 -->
+  <div class="main">
+    <div class="messages" id="messages">
+      <div class="messages-inner" id="messagesInner">
+        <div class="welcome" id="welcome">
+          <h1>Loom<span class="dot">.</span>Agent</h1>
+          <p>编码 Agent Loom 系统 · 输入任务开始执行</p>
+          <div class="welcome-suggestions">
+            <div class="suggestion-card" data-prompt="列出当前目录的文件结构">列出当前目录的文件结构</div>
+            <div class="suggestion-card" data-prompt="读取 README.md 并总结">读取 README.md 并总结</div>
+            <div class="suggestion-card" data-prompt="帮我写一个 Python 函数计算斐波那契数列">写一个斐波那契函数</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-inner">
+        <div class="input-wrapper">
+          <textarea id="inputBox" placeholder="输入任务描述...（Shift+Enter 换行，Enter 发送）" rows="1"></textarea>
+          <button class="send-btn" id="sendBtn">发送</button>
+        </div>
+        <div class="input-hint">Enter 发送 · Shift+Enter 换行 · 任务运行中可点击取消</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 全局状态 =====
+const state = {
+  ws: null,              // WebSocket 连接
+  reqId: 0,              // JSON-RPC 请求 ID 自增
+  pending: new Map(),    // 待响应的请求: id -> resolve/reject
+  running: false,        // 当前是否有任务在运行
+  currentRunId: null,    // 当前运行的任务 ID
+  currentSessionId: null,// 当前会话 ID
+  sessions: [],          // 历史会话列表
+  modelInfo: null,       // 模型配置信息
+};
+
+// ===== DOM 引用 =====
+const $ = (id) => document.getElementById(id);
+const els = {
+  statusDot: $("statusDot"),
+  statusText: $("statusText"),
+  modelInfo: $("modelInfo"),
+  sessionList: $("sessionList"),
+  messages: $("messages"),
+  messagesInner: $("messagesInner"),
+  welcome: $("welcome"),
+  inputBox: $("inputBox"),
+  sendBtn: $("sendBtn"),
+  newChatBtn: $("newChatBtn"),
+};
+
+// ============================================================
+// WebSocket 连接管理
+// ============================================================
+
+function connect() {
+  // 根据当前页面协议推断 ws 地址
+  const proto = location.protocol === "https:" ? "wss:" : "ws:";
+  const url = `${proto}//${location.host}/ws/chat`;
+  setStatus("connecting", "连接中");
+  state.ws = new WebSocket(url);
+
+  state.ws.onopen = () => {
+    setStatus("connected", "已连接");
+    // 连接后立即拉取模型信息与会话列表
+    callMethod("model.info", {}).then((info) => {
+      state.modelInfo = info;
+      renderModelInfo();
+    }).catch(() => {});
+    refreshSessions();
+  };
+
+  state.ws.onmessage = (ev) => {
+    handleIncoming(ev.data);
+  };
+
+  state.ws.onclose = () => {
+    setStatus("disconnected", "已断开");
+    // 3 秒后自动重连
+    setTimeout(() => {
+      if (!state.ws || state.ws.readyState === WebSocket.CLOSED) {
+        connect();
+      }
+    }, 3000);
+  };
+
+  state.ws.onerror = () => {
+    setStatus("disconnected", "连接错误");
+  };
+}
+
+function setStatus(kind, text) {
+  els.statusDot.className = "status-dot " + kind;
+  els.statusText.textContent = text;
+}
+
+// ============================================================
+// JSON-RPC 2.0 协议
+// ============================================================
+
+// 发送请求（返回 Promise）
+function callMethod(method, params) {
+  return new Promise((resolve, reject) => {
+    if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+      reject(new Error("WebSocket 未连接"));
+      return;
+    }
+    const id = ++state.reqId;
+    state.pending.set(id, { resolve, reject });
+    const msg = { jsonrpc: "2.0", id, method, params: params || {} };
+    state.ws.send(JSON.stringify(msg));
+  });
+}
+
+// 处理收到的消息（响应或通知）
+function handleIncoming(raw) {
+  let data;
+  try { data = JSON.parse(raw); } catch (e) { return; }
+  if (!data || data.jsonrpc !== "2.0") return;
+
+  // 响应：有 id 且有 result 或 error
+  if ("id" in data && ("result" in data || "error" in data)) {
+    const handler = state.pending.get(data.id);
+    if (handler) {
+      state.pending.delete(data.id);
+      if (data.error) {
+        handler.reject(new Error(data.error.message || "未知错误"));
+      } else {
+        handler.resolve(data.result);
+      }
+    }
+    return;
+  }
+
+  // 通知：有 method
+  if ("method" in data) {
+    handleNotification(data.method, data.params || {});
+  }
+}
+
+// ============================================================
+// 事件通知处理
+// ============================================================
+
+function handleNotification(method, params) {
+  switch (method) {
+    case "task.started":
+      onTaskStarted(params);
+      break;
+    case "task.progress":
+      onTaskProgress(params);
+      break;
+    case "task.observation":
+      onTaskObservation(params);
+      break;
+    case "task.completed":
+      onTaskCompleted(params);
+      break;
+    case "task.failed":
+      onTaskFailed(params);
+      break;
+    case "task.cancelled":
+      onTaskCancelled(params);
+      break;
+    default:
+      console.log("未处理的通知:", method, params);
+  }
+}
+
+function onTaskStarted(p) {
+  state.currentRunId = p.run_id;
+  if (p.session_id) state.currentSessionId = p.session_id;
+  hideWelcome();
+  appendStatusBar("started", `任务开始 · ${p.intent || "(无描述)"}`, true);
+}
+
+function onTaskProgress(p) {
+  // action 可能是 "tool_call" 或具体的动作描述
+  if (p.action === "tool_call") {
+    // 工具调用开始，创建一个占位卡片
+    appendToolCard(p.run_id, p.step, p.tool, null);
+  } else if (p.action) {
+    // 一般性进展
+    const step = p.step ? `<span class="step-indicator">${p.step}</span>` : "";
+    appendAgentMessage(`${step}${p.action}`);
+  }
+}
+
+function onTaskObservation(p) {
+  // 工具调用结果，更新占位卡片
+  updateToolCard(p.run_id, p.tool, p.success, p.output);
+}
+
+function onTaskCompleted(p) {
+  state.running = false;
+  state.currentRunId = null;
+  setRunning(false);
+  const summary = p.summary || {};
+  const steps = summary.steps != null ? ` · ${summary.steps} 步` : "";
+  appendStatusBar("completed", `任务完成${steps}`, false);
+  // 任务完成后刷新会话列表
+  refreshSessions();
+}
+
+function onTaskFailed(p) {
+  state.running = false;
+  state.currentRunId = null;
+  setRunning(false);
+  appendStatusBar("failed", `任务失败 · ${p.reason || "未知原因"}`, false);
+}
+
+function onTaskCancelled(p) {
+  state.running = false;
+  state.currentRunId = null;
+  setRunning(false);
+  appendStatusBar("cancelled", "任务已取消", false);
+}
+
+// ============================================================
+// 消息渲染
+// ============================================================
+
+function hideWelcome() {
+  if (els.welcome) {
+    els.welcome.style.display = "none";
+  }
+}
+
+function scrollToEnd() {
+  els.messages.scrollTop = els.messages.scrollHeight;
+}
+
+// 追加用户消息
+function appendUserMessage(text) {
+  hideWelcome();
+  const div = document.createElement("div");
+  div.className = "msg user";
+  div.innerHTML = `
+    <div class="msg-role"><span class="role-badge user">用户</span></div>
+    <div class="msg-content"></div>
+  `;
+  div.querySelector(".msg-content").textContent = text;
+  els.messagesInner.appendChild(div);
+  scrollToEnd();
+}
+
+// 追加 agent 文本消息
+function appendAgentMessage(html) {
+  const div = document.createElement("div");
+  div.className = "msg agent";
+  div.innerHTML = `
+    <div class="msg-role"><span class="role-badge agent">Agent</span></div>
+    <div class="msg-content"></div>
+  `;
+  div.querySelector(".msg-content").innerHTML = html;
+  els.messagesInner.appendChild(div);
+  scrollToEnd();
+}
+
+// 追加状态条
+function appendStatusBar(kind, text, spinner) {
+  const div = document.createElement("div");
+  div.className = "status-bar " + kind;
+  div.id = "status-bar-" + (state.currentRunId || "current");
+  const spinnerHtml = spinner ? `<span class="spinner"></span>` : "";
+  div.innerHTML = `${spinnerHtml}<span></span>`;
+  div.querySelector("span:last-child").textContent = text;
+  els.messagesInner.appendChild(div);
+  scrollToEnd();
+  return div;
+}
+
+// 工具调用卡片：创建占位
+function appendToolCard(runId, step, toolName, _params) {
+  const card = document.createElement("div");
+  card.className = "tool-card";
+  card.dataset.runId = runId;
+  card.dataset.tool = toolName;
+  card.dataset.step = step || "";
+  card.innerHTML = `
+    <div class="tool-card-header">
+      <span>
+        ${step ? `<span class="step-indicator">${step}</span>` : ""}
+        <span class="tool-name"></span>
+      </span>
+      <span>
+        <span class="tool-status">执行中...</span>
+        <span class="chevron">▼</span>
+      </span>
+    </div>
+    <div class="tool-card-body">
+      <div class="tool-section">
+        <div class="tool-section-label">输出</div>
+        <div class="tool-section-value tool-output">等待结果...</div>
+      </div>
+    </div>
+  `;
+  card.querySelector(".tool-name").textContent = toolName || "(未知工具)";
+  // 点击头部折叠/展开
+  card.querySelector(".tool-card-header").addEventListener("click", () => {
+    card.classList.toggle("collapsed");
+  });
+  els.messagesInner.appendChild(card);
+  scrollToEnd();
+}
+
+// 工具调用卡片：更新结果
+function updateToolCard(runId, toolName, success, output) {
+  // 找到最后一个匹配的卡片
+  const cards = els.messagesInner.querySelectorAll(
+    `.tool-card[data-run-id="${runId}"][data-tool="${toolName}"]`
+  );
+  const card = cards[cards.length - 1];
+  if (!card) return;
+  const statusEl = card.querySelector(".tool-status");
+  const outputEl = card.querySelector(".tool-output");
+  if (statusEl) {
+    statusEl.textContent = success ? "成功" : "失败";
+    statusEl.className = "tool-status " + (success ? "success" : "error");
+  }
+  if (outputEl) {
+    outputEl.textContent = output || "(无输出)";
+  }
+  scrollToEnd();
+}
+
+// ============================================================
+// 任务执行
+// ============================================================
+
+async function sendTask(userInput) {
+  if (!userInput.trim()) return;
+  if (state.running) return;
+  if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+    appendAgentMessage('<span style="color:var(--error)">未连接到服务器，请稍候...</span>');
+    return;
+  }
+
+  appendUserMessage(userInput);
+  state.running = true;
+  setRunning(true);
+
+  try {
+    const result = await callMethod("task.run", {
+      user_input: userInput,
+      session_id: state.currentSessionId,
+    });
+    state.currentRunId = result.run_id;
+    if (result.session_id && result.session_id !== "auto") {
+      state.currentSessionId = result.session_id;
+    }
+  } catch (e) {
+    state.running = false;
+    setRunning(false);
+    appendStatusBar("failed", `启动失败 · ${e.message}`, false);
+  }
+}
+
+async function cancelTask() {
+  if (!state.running) return;
+  try {
+    await callMethod("task.cancel", {});
+  } catch (e) {
+    // 忽略
+  }
+}
+
+function setRunning(running) {
+  state.running = running;
+  if (running) {
+    els.sendBtn.textContent = "取消";
+    els.sendBtn.classList.add("cancel");
+  } else {
+    els.sendBtn.textContent = "发送";
+    els.sendBtn.classList.remove("cancel");
+  }
+  els.sendBtn.disabled = false;
+}
+
+// ============================================================
+// 会话管理
+// ============================================================
+
+async function refreshSessions() {
+  try {
+    const result = await callMethod("session.list", {});
+    state.sessions = result.sessions || [];
+    renderSessionList();
+  } catch (e) {
+    // 忽略
+  }
+}
+
+function renderSessionList() {
+  if (state.sessions.length === 0) {
+    els.sessionList.innerHTML = '<div class="session-empty">暂无历史会话</div>';
+    return;
+  }
+  els.sessionList.innerHTML = "";
+  state.sessions.forEach((s) => {
+    const item = document.createElement("div");
+    item.className = "session-item";
+    if (s.session_id === state.currentSessionId) item.classList.add("active");
+    const label = s.label || s.session_id;
+    const ts = (s.timestamp || "").slice(0, 16).replace("T", " ");
+    item.innerHTML = `
+      <span class="session-label"></span>
+      <span class="session-meta"></span>
+    `;
+    item.querySelector(".session-label").textContent = label;
+    item.querySelector(".session-meta").textContent = ts;
+    item.addEventListener("click", () => resumeSession(s.session_id));
+    els.sessionList.appendChild(item);
+  });
+}
+
+async function resumeSession(sessionId) {
+  if (state.running) {
+    alert("任务运行中，请先取消或等待完成");
+    return;
+  }
+  try {
+    await callMethod("session.resume", { session_id: sessionId });
+    state.currentSessionId = sessionId;
+    // 清空消息区，显示恢复提示
+    els.messagesInner.innerHTML = "";
+    const div = document.createElement("div");
+    div.className = "status-bar started";
+    div.innerHTML = `<span>已恢复会话 ${sessionId}，可继续输入任务</span>`;
+    els.messagesInner.appendChild(div);
+    renderSessionList();
+  } catch (e) {
+    alert("恢复会话失败：" + e.message);
+  }
+}
+
+function newChat() {
+  if (state.running) {
+    alert("任务运行中，请先取消或等待完成");
+    return;
+  }
+  state.currentSessionId = null;
+  state.currentRunId = null;
+  els.messagesInner.innerHTML = "";
+  // 重建欢迎屏
+  els.messagesInner.appendChild(buildWelcome());
+  renderSessionList();
+}
+
+function buildWelcome() {
+  const div = document.createElement("div");
+  div.className = "welcome";
+  div.id = "welcome";
+  div.innerHTML = `
+    <h1>Loom<span class="dot">.</span>Agent</h1>
+    <p>编码 Agent Loom 系统 · 输入任务开始执行</p>
+    <div class="welcome-suggestions">
+      <div class="suggestion-card" data-prompt="列出当前目录的文件结构">列出当前目录的文件结构</div>
+      <div class="suggestion-card" data-prompt="读取 README.md 并总结">读取 README.md 并总结</div>
+      <div class="suggestion-card" data-prompt="帮我写一个 Python 函数计算斐波那契数列">写一个斐波那契函数</div>
+    </div>
+  `;
+  div.querySelectorAll(".suggestion-card").forEach((c) => {
+    c.addEventListener("click", () => {
+      els.inputBox.value = c.dataset.prompt;
+      autoResize();
+      els.inputBox.focus();
+    });
+  });
+  return div;
+}
+
+// ============================================================
+// 模型信息渲染
+// ============================================================
+
+function renderModelInfo() {
+  if (!state.modelInfo) {
+    els.modelInfo.textContent = "--";
+    return;
+  }
+  const p = state.modelInfo.primary;
+  if (p) {
+    els.modelInfo.innerHTML = `<span class="provider"></span> · <span class="model-name"></span>`;
+    els.modelInfo.querySelector(".provider").textContent = p.provider;
+    els.modelInfo.querySelector(".model-name").textContent = p.model || p.name;
+  }
+}
+
+// ============================================================
+// 输入框交互
+// ============================================================
+
+function autoResize() {
+  const t = els.inputBox;
+  t.style.height = "auto";
+  t.style.height = Math.min(t.scrollHeight, 200) + "px";
+}
+
+function handleSend() {
+  if (state.running) {
+    cancelTask();
+    return;
+  }
+  const text = els.inputBox.value.trim();
+  if (!text) return;
+  els.inputBox.value = "";
+  autoResize();
+  sendTask(text);
+}
+
+// ============================================================
+// 事件绑定与初始化
+// ============================================================
+
+els.sendBtn.addEventListener("click", handleSend);
+
+els.inputBox.addEventListener("keydown", (e) => {
+  // Enter 发送，Shift+Enter 换行
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    handleSend();
+  }
+});
+
+els.inputBox.addEventListener("input", autoResize);
+
+els.newChatBtn.addEventListener("click", newChat);
+
+// 欢迎屏建议卡片点击
+document.querySelectorAll(".suggestion-card").forEach((c) => {
+  c.addEventListener("click", () => {
+    els.inputBox.value = c.dataset.prompt;
+    autoResize();
+    els.inputBox.focus();
+  });
+});
+
+// 启动连接
+connect();
+els.inputBox.focus();
+</script>
+</body>
+</html>
